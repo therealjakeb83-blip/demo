@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f0f1a;
+      font-family: 'Segoe UI', sans-serif;
+      color: white;
+    }
+
+    .container {
+      text-align: center;
+      padding: 3rem;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #888;
+      margin-bottom: 2.5rem;
+    }
+
+    .ring-wrapper {
+      position: relative;
+      width: 260px;
+      height: 260px;
+      margin: 0 auto 2.5rem;
+    }
+
+    svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+    }
+
+    .track {
+      fill: none;
+      stroke: #1e1e2e;
+      stroke-width: 10;
+    }
+
+    .progress {
+      fill: none;
+      stroke: #7c3aed;
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 720;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 1s linear, stroke 0.4s;
+    }
+
+    .progress.break { stroke: #0ea5e9; }
+
+    .time-display {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .time {
+      font-size: 3.5rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .label {
+      font-size: 0.8rem;
+      color: #666;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-top: 0.3rem;
+    }
+
+    .modes {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-bottom: 2rem;
+    }
+
+    .mode-btn {
+      padding: 0.4rem 1rem;
+      border: 1px solid #333;
+      background: transparent;
+      color: #888;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: #7c3aed;
+      border-color: #7c3aed;
+      color: white;
+    }
+
+    .mode-btn.break-btn.active {
+      background: #0ea5e9;
+      border-color: #0ea5e9;
+    }
+
+    .controls {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .btn {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+
+    .btn:hover { opacity: 0.85; transform: scale(1.05); }
+    .btn:active { transform: scale(0.95); }
+
+    .btn-play {
+      width: 68px;
+      height: 68px;
+      background: #7c3aed;
+      font-size: 1.5rem;
+      box-shadow: 0 0 30px #7c3aed55;
+    }
+
+    .btn-play.break { background: #0ea5e9; box-shadow: 0 0 30px #0ea5e955; }
+
+    .btn-reset {
+      background: #1e1e2e;
+      color: #888;
+      font-size: 1rem;
+    }
+
+    .sessions {
+      margin-top: 2rem;
+      color: #555;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+    }
+
+    .dots {
+      display: flex;
+      gap: 0.4rem;
+      justify-content: center;
+      margin-top: 0.5rem;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #222;
+      transition: background 0.3s;
+    }
+
+    .dot.done { background: #7c3aed; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🍅 Pomodoro</h1>
+
+  <div class="modes">
+    <button class="mode-btn active" onclick="setMode('work')">Focus</button>
+    <button class="mode-btn break-btn" onclick="setMode('short')">Courte pause</button>
+    <button class="mode-btn break-btn" onclick="setMode('long')">Longue pause</button>
+  </div>
+
+  <div class="ring-wrapper">
+    <svg viewBox="0 0 260 260">
+      <circle class="track" cx="130" cy="130" r="115"/>
+      <circle class="progress" id="ring" cx="130" cy="130" r="115"/>
+    </svg>
+    <div class="time-display">
+      <div class="time" id="time">25:00</div>
+      <div class="label" id="mode-label">Concentration</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-reset" onclick="reset()" title="Réinitialiser">↺</button>
+    <button class="btn btn-play" id="playBtn" onclick="toggle()">▶</button>
+  </div>
+
+  <div class="sessions">
+    Sessions complétées
+    <div class="dots" id="dots">
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const MODES = {
+    work:  { label: 'Concentration', mins: 25 },
+    short: { label: 'Courte pause',  mins: 5  },
+    long:  { label: 'Longue pause',  mins: 15 },
+  };
+
+  let mode = 'work';
+  let total, remaining, interval, running = false, sessions = 0;
+
+  const ring = document.getElementById('ring');
+  const timeEl = document.getElementById('time');
+  const labelEl = document.getElementById('mode-label');
+  const playBtn = document.getElementById('playBtn');
+  const circumference = 2 * Math.PI * 115;
+
+  function setMode(m) {
+    clearInterval(interval);
+    running = false;
+    mode = m;
+    total = remaining = MODES[m].mins * 60;
+    labelEl.textContent = MODES[m].label;
+    playBtn.textContent = '▶';
+    updateDisplay();
+    document.querySelectorAll('.mode-btn').forEach((b, i) => {
+      b.classList.toggle('active', ['work','short','long'][i] === m);
+    });
+    ring.classList.toggle('break', m !== 'work');
+    playBtn.classList.toggle('break', m !== 'work');
+  }
+
+  function toggle() {
+    if (remaining === 0) { reset(); return; }
+    running = !running;
+    playBtn.textContent = running ? '⏸' : '▶';
+    if (running) interval = setInterval(tick, 1000);
+    else clearInterval(interval);
+  }
+
+  function tick() {
+    remaining--;
+    updateDisplay();
+    if (remaining === 0) {
+      clearInterval(interval);
+      running = false;
+      playBtn.textContent = '▶';
+      if (mode === 'work') {
+        sessions = Math.min(sessions + 1, 4);
+        updateDots();
+      }
+      new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAA==').play().catch(()=>{});
+    }
+  }
+
+  function reset() {
+    clearInterval(interval);
+    running = false;
+    remaining = total;
+    playBtn.textContent = '▶';
+    updateDisplay();
+  }
+
+  function updateDisplay() {
+    const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+    const s = String(remaining % 60).padStart(2, '0');
+    timeEl.textContent = `${m}:${s}`;
+    const offset = circumference * (1 - remaining / total);
+    ring.style.strokeDashoffset = offset;
+  }
+
+  function updateDots() {
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('done', i < sessions);
+    });
+  }
+
+  setMode('work');
+</script>
+</body>
+</html>
